@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#16265b" />
+    <meta
+      name="description"
+      content="Регдол-лаборатория: Полигон 04 — браузерная 3D-песочница с активным регдолом, физикой и стилизованными повреждениями."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Регдол-лаборатория · Полигон 04" />
+    <meta property="og:description" content="3D-песочница с активным регдолом, физикой и стилизованными повреждениями." />
+    <meta property="og:url" content="https://6l1x6n.github.io/ragdoll-lab-3d/" />
+    <meta property="og:image" content="https://6l1x6n.github.io/ragdoll-lab-3d/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Регдол-лаборатория · Полигон 04</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2316265b%22/%3E%3Ccircle cx=%2232%22 cy=%2226%22 r=%2210%22 fill=%22%23f3e8cf%22/%3E%3Cpath d=%22M20 54c0-9 5-15 12-15s12 6 12 15%22 fill=%22%23ff5a36%22/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" aria-label="Трёхмерная лаборатория с манекеном"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <div id="hitflash" aria-hidden="true"></div>
+
+      <div id="hud" class="hud hidden" aria-live="polite">
+        <header class="topbar">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <div>
+              <div class="brand-name">РЕГДОЛ-ЛАБОРАТОРИЯ</div>
+              <div class="brand-sub">ПОЛИГОН 04 · 3D</div>
+            </div>
+          </div>
+          <div class="top-stats">
+            <span class="chip"><i class="dot dot-mint"></i><span id="stateLabel">СИСТЕМА: АКТИВНА</span></span>
+            <span class="chip">ТЕЛА: <b id="bodies">0</b></span>
+            <span class="chip">FPS: <b id="fps">60</b></span>
+          </div>
+        </header>
+
+        <aside class="damage-panel" aria-label="Состояние манекена">
+          <div class="panel-head">
+            <span class="eyebrow">ОБЪЕКТ 04</span>
+            <span class="live-tag"><i class="dot dot-tomato"></i>LIVE</span>
+          </div>
+          <div class="damage-total">
+            <span id="totalDamage">0</span><small>%</small>
+            <div class="damage-caption">интегральный урон</div>
+          </div>
+          <div class="damage-body">
+            <svg class="body-map" viewBox="0 0 100 190" role="img" aria-label="Карта повреждений">
+              <g stroke="#172033" stroke-width="1.5" fill="none">
+                <circle id="svg-head" cx="50" cy="24" r="13" />
+                <path id="svg-torso" d="M35 39h30l5 42H30z" />
+                <path id="svg-armL" d="M33 42 20 78l-5 28" stroke-width="10" stroke-linecap="round" />
+                <path id="svg-armR" d="M67 42 80 78l5 28" stroke-width="10" stroke-linecap="round" />
+                <path id="svg-legL" d="M39 82 36 130l-2 44" stroke-width="12" stroke-linecap="round" />
+                <path id="svg-legR" d="M61 82 64 130l2 44" stroke-width="12" stroke-linecap="round" />
+              </g>
+            </svg>
+            <div class="damage-list" id="damageList">
+              <div class="dmg-row" data-part="head"><span>Голова</span><div class="dmg-bar"><i id="bar-head"></i></div><b id="val-head">0</b></div>
+              <div class="dmg-row" data-part="torso"><span>Корпус</span><div class="dmg-bar"><i id="bar-torso"></i></div><b id="val-torso">0</b></div>
+              <div class="dmg-row" data-part="armL"><span>Рука L</span><div class="dmg-bar"><i id="bar-armL"></i></div><b id="val-armL">0</b></div>
+              <div class="dmg-row" data-part="armR"><span>Рука R</span><div class="dmg-bar"><i id="bar-armR"></i></div><b id="val-armR">0</b></div>
+              <div class="dmg-row" data-part="legL"><span>Нога L</span><div class="dmg-bar"><i id="bar-legL"></i></div><b id="val-legL">0</b></div>
+              <div class="dmg-row" data-part="legR"><span>Нога R</span><div class="dmg-bar"><i id="bar-legR"></i></div><b id="val-legR">0</b></div>
+            </div>
+          </div>
+          <div class="impact-line">
+            <span>ПОСЛЕДНИЙ ИМПУЛЬС</span>
+            <b id="lastForce">—</b>
+          </div>
+          <div class="best-line">
+            <span>РЕКОРД ПАДЕНИЯ</span>
+            <b id="bestDrop">—</b>
+          </div>
+          <div class="panel-actions">
+            <button id="dropBtn" class="btn btn-tomato" title="Поднять и уронить манекен (G)">СБРОС 3 М</button>
+            <button id="resetBtn" class="btn" title="Вернуть манекен и убрать кровь (R)">СБРОС</button>
+          </div>
+        </aside>
+
+        <div class="toolbar" role="toolbar" aria-label="Инструменты">
+          <button class="tool active" data-tool="push" title="Толчок (1)">
+            <span class="tool-key">1</span>
+            <span class="tool-icon" aria-hidden="true">↗</span>
+            <span class="tool-label">ТОЛЧОК</span>
+          </button>
+          <button class="tool" data-tool="grab" title="Захват (2)">
+            <span class="tool-key">2</span>
+            <span class="tool-icon" aria-hidden="true">⌁</span>
+            <span class="tool-label">ЗАХВАТ</span>
+          </button>
+          <button class="tool" data-tool="ball" title="Шар (3)">
+            <span class="tool-key">3</span>
+            <span class="tool-icon" aria-hidden="true">●</span>
+            <span class="tool-label">ШАР</span>
+          </button>
+          <div class="tool-sep"></div>
+          <button id="muscleBtn" class="tool tool-wide active" title="Мышечный тонус (M)">
+            <span class="tool-key">M</span>
+            <span class="tool-label">МЫШЦЫ</span>
+          </button>
+          <button id="slowBtn" class="tool tool-wide" title="Замедление (T)">
+            <span class="tool-key">T</span>
+            <span class="tool-label">SLOW-MO</span>
+          </button>
+        </div>
+
+        <div class="bottom-left">
+          <div class="hint">
+            <b>ЛКМ</b> инструмент · <b>ПКМ</b> камера · <b>КОЛЕСО</b> зум<br />
+            <b>WASD</b> движение · <b>G</b> сброс 3 м · <b>H</b> помощь
+          </div>
+        </div>
+
+        <div class="bottom-right">
+          <button id="followBtn" class="round-btn active" title="Камера следит за манекеном (F)">◎</button>
+          <button id="soundBtn" class="round-btn active" title="Звук (N)">♪</button>
+          <button id="helpBtn" class="round-btn" title="Помощь (H)">?</button>
+          <button id="settingsBtn" class="round-btn" title="Настройки">⚙</button>
+        </div>
+
+        <div id="crosshair" class="crosshair" aria-hidden="true"><i></i></div>
+        <div id="toast" class="toast"></div>
+      </div>
+
+      <section id="loading" class="screen loading-screen">
+        <div class="loading-inner">
+          <div class="loading-brand">
+            <span class="brand-mark big" aria-hidden="true"></span>
+            <div>
+              <div class="loading-title">РЕГДОЛ-ЛАБОРАТОРИЯ</div>
+              <div class="loading-sub">ПОЛИГОН 04 · 3D</div>
+            </div>
+          </div>
+          <div class="loading-bar"><i id="loadingBar"></i></div>
+          <div id="loadingText" class="loading-text">ИНИЦИАЛИЗАЦИЯ ФИЗИКИ…</div>
+        </div>
+      </section>
+
+      <section id="intro" class="screen intro-screen hidden">
+        <div class="intro-grid" aria-hidden="true"></div>
+        <div class="intro-top">
+          <div class="intro-brand">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>РЕГДОЛ-ЛАБОРАТОРИЯ</span>
+          </div>
+          <span class="intro-meta">ОРИГИНАЛЬНЫЙ ПРОТОТИП · v0.1</span>
+        </div>
+        <div class="intro-content">
+          <div class="intro-copy">
+            <div class="eyebrow">ПОЛИГОН 04 / АКТИВНЫЙ РЕГДОЛ</div>
+            <h1>ТЕСТ<br /><span class="stroke">НА ПРОЧНОСТЬ</span></h1>
+            <p class="intro-lede">
+              Один манекен, одна лаборатория и очень много физики. Держите его на ногах, роняйте с высоты,
+              проверяйте суставы шаром и смотрите, как импульс превращается в повреждения.
+            </p>
+            <div class="intro-actions">
+              <button id="startBtn" class="btn btn-big btn-tomato">ВОЙТИ В ЛАБОРАТОРИЮ <span>→</span></button>
+              <button id="introHelpBtn" class="btn btn-big btn-ghost">КАК ИГРАТЬ</button>
+            </div>
+            <div class="intro-note">
+              <i class="dot dot-tomato"></i> Стилизованная кровь · отключается в настройках
+            </div>
+          </div>
+          <div class="intro-spec">
+            <div class="spec-row"><span>ДВИЖОК</span><b>THREE.JS + RAPIER</b></div>
+            <div class="spec-row"><span>ТЕЛ</span><b>17 RIGID BODIES</b></div>
+            <div class="spec-row"><span>СУСТАВЫ</span><b>HYBRID JOINTS</b></div>
+            <div class="spec-row"><span>УПРАВЛЕНИЕ</span><b>МЫШЬ + WASD</b></div>
+            <div class="spec-note">
+              <b>Физический паспорт:</b> PD-приводы, пределы суставов и модель импульса описаны в
+              справке. Нажмите <kbd>H</kbd> в игре.
+            </div>
+            <div class="spec-marquee" aria-hidden="true">IMPACT · BLOOD · BALANCE · IMPACT · BLOOD · BALANCE ·</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="settingsModal" class="screen modal-screen hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="panel modal-panel">
+          <div class="modal-head">
+            <div>
+              <div class="eyebrow">КОНФИГУРАЦИЯ</div>
+              <h2 id="settingsTitle">Настройки</h2>
+            </div>
+            <button class="close-btn" data-close="settings" aria-label="Закрыть">×</button>
+          </div>
+          <div class="settings-list">
+            <label class="switch-row">
+              <span><b>Стилизованная кровь</b><small>частицы и декали при ударах</small></span>
+              <input id="setBlood" type="checkbox" />
+              <i class="switch"></i>
+            </label>
+            <label class="switch-row">
+              <span><b>Звук</b><small>процедурные удары и фон</small></span>
+              <input id="setSound" type="checkbox" />
+              <i class="switch"></i>
+            </label>
+            <label class="switch-row">
+              <span><b>Следить камерой</b><small>мягко вести цель за манекеном</small></span>
+              <input id="setFollow" type="checkbox" />
+              <i class="switch"></i>
+            </label>
+            <label class="switch-row">
+              <span><b>Тряска камеры</b><small>отклик на тяжёлые удары</small></span>
+              <input id="setShake" type="checkbox" />
+              <i class="switch"></i>
+            </label>
+            <label class="select-row">
+              <span><b>Качество</b><small>тени, пиксельная плотность, число декалей</small></span>
+              <select id="setQuality">
+                <option value="high">Высокое</option>
+                <option value="low">Экономное</option>
+              </select>
+            </label>
+          </div>
+          <div class="modal-foot">
+            <span class="mono">RAGDOLL LAB 3D / BUILD 0.1</span>
+            <button class="btn btn-tomato" data-close="settings">ГОТОВО</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="helpModal" class="screen modal-screen hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+        <div class="panel modal-panel help-panel">
+          <div class="modal-head">
+            <div>
+              <div class="eyebrow">ИНСТРУКЦИЯ / ПАСПОРТ ФИЗИКИ</div>
+              <h2 id="helpTitle">Как это работает</h2>
+            </div>
+            <button class="close-btn" data-close="help" aria-label="Закрыть">×</button>
+          </div>
+          <div class="help-grid">
+            <div class="help-col">
+              <h3>Управление</h3>
+              <div class="keyrow"><kbd>ЛКМ</kbd><span>применить инструмент</span></div>
+              <div class="keyrow"><kbd>ПКМ + мышь</kbd><span>вращать камеру</span></div>
+              <div class="keyrow"><kbd>Колесо</kbd><span>приблизить / отдалить</span></div>
+              <div class="keyrow"><kbd>1 / 2 / 3</kbd><span>толчок / захват / шар</span></div>
+              <div class="keyrow"><kbd>WASD</kbd><span>тянуть манекен за собой</span></div>
+              <div class="keyrow"><kbd>Shift</kbd><span>быстрее</span></div>
+              <div class="keyrow"><kbd>M</kbd><span>мышечный тонус</span></div>
+              <div class="keyrow"><kbd>T</kbd><span>замедление</span></div>
+              <div class="keyrow"><kbd>G</kbd><span>поднять и уронить</span></div>
+              <div class="keyrow"><kbd>R</kbd><span>сброс сцены</span></div>
+              <div class="keyrow"><kbd>H</kbd><span>эта справка</span></div>
+              <div class="keyrow"><kbd>Esc</kbd><span>пауза</span></div>
+            </div>
+            <div class="help-col">
+              <h3>Модель</h3>
+              <p>
+                Манекен — это 17 твёрдых тел, соединённых сферическими, шарнирными и жёсткими суставами.
+                В активном режиме PD-приводы и балансир тянут суставы к целевой позе:
+              </p>
+              <pre>τ = kp · θ_err − kd · ω
+|τ| ≤ τ_max</pre>
+              <p>
+                Урон считается по силе контакта из Rapier. Ниже порога — просто толчок; выше — повреждение,
+                потеря силы конечности и кровь:
+              </p>
+              <pre>D = clamp((F − F0) / k, 0, D_max)
+F0 = 1200 Н · k = 55</pre>
+              <p>
+                Торс собран жёстко; плечи, бёдра и шея — сферические суставы, локти, колени и стопы —
+                шарниры с пределами. Стопа имеет высокое трение, поэтому стоять можно, но inertia всегда
+                победит.
+              </p>
+              <div class="help-live">
+                <span>LIVE</span>
+                <b id="helpLive">—</b>
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <span class="mono">ОРИГИНАЛЬНЫЙ КОД И АССЕТЫ · THREE.JS / RAPIER</span>
+            <button class="btn btn-tomato" data-close="help">ПОНЯТНО</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="pauseModal" class="screen modal-screen hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+        <div class="panel pause-panel">
+          <div class="eyebrow">СИСТЕМА ОСТАНОВЛЕНА</div>
+          <h2 id="pauseTitle">Пауза</h2>
+          <p>Физика ждёт. Манекен — тоже.</p>
+          <div class="pause-actions">
+            <button id="resumeBtn" class="btn btn-tomato">ПРОДОЛЖИТЬ</button>
+            <button id="pauseResetBtn" class="btn">СБРОС</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="fatal" class="fatal hidden">
+        <b>Не удалось запустить 3D.</b>
+        <span id="fatalText">Проверьте поддержку WebGL2 в браузере.</span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
